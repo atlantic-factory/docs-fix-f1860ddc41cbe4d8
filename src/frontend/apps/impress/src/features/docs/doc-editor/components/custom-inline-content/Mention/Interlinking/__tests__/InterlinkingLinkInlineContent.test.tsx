@@ -1,4 +1,9 @@
-import { renderHook } from '@testing-library/react';
+import {
+  BlockNoteEditor,
+  BlockNoteSchema,
+  defaultInlineContentSpecs,
+} from '@blocknote/core';
+import { render, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DocsBlockNoteEditor } from '@/docs/doc-editor/types';
@@ -20,9 +25,29 @@ vi.mock('@/docs/doc-management', async () => {
 });
 
 import {
+  InterlinkingLinkExternal,
+  InterlinkingLinkInlineContent,
   getInterlinkinghMenuItems,
   useGetInterlinkingMenuItems,
 } from '../InterlinkingLinkInlineContent';
+
+const DOC_ID = 'a1b2c3d4-e5f6-4789-a123-1234567890ab';
+
+/**
+ * The editor reads the external HTML back on a paste or a drop
+ */
+const parseExternalHTML = (html: string) => {
+  const editor = BlockNoteEditor.create({
+    schema: BlockNoteSchema.create({
+      inlineContentSpecs: {
+        ...defaultInlineContentSpecs,
+        interlinkingLinkInline: InterlinkingLinkInlineContent,
+      },
+    }),
+  });
+
+  return editor.tryParseHTMLToBlocks(html)[0]?.content;
+};
 
 const t = ((key: string) => key) as unknown as Parameters<
   typeof getInterlinkinghMenuItems
@@ -84,6 +109,50 @@ describe('getInterlinkinghMenuItems', () => {
     const items = getInterlinkinghMenuItems(editor, t, 'Links');
 
     expect(items.map((item) => item.key)).toEqual(['link-doc']);
+  });
+});
+
+describe('InterlinkingLinkExternal', () => {
+  it('is parsed back into the interlink with its label', () => {
+    const { container } = render(
+      <p>
+        <InterlinkingLinkExternal
+          docId={DOC_ID}
+          blockId="block-1"
+          label="See there"
+        />
+      </p>,
+      { wrapper: AppWrapper },
+    );
+    const paragraph = container.querySelector('p');
+
+    expect(paragraph?.querySelector('a')?.getAttribute('href')).toBe(
+      `${window.location.origin}/docs/${DOC_ID}/#block-1`,
+    );
+    expect(parseExternalHTML(paragraph?.outerHTML ?? '')).toMatchObject([
+      {
+        type: 'interlinkingLinkInline',
+        props: { docId: DOC_ID, blockId: 'block-1', label: 'See there' },
+      },
+    ]);
+  });
+
+  it('is parsed back without a label, so it keeps showing the title', () => {
+    const { container } = render(
+      <p>
+        <InterlinkingLinkExternal docId={DOC_ID} />
+      </p>,
+      { wrapper: AppWrapper },
+    );
+
+    expect(
+      parseExternalHTML(container.querySelector('p')?.outerHTML ?? ''),
+    ).toMatchObject([
+      {
+        type: 'interlinkingLinkInline',
+        props: { docId: DOC_ID, blockId: '', label: '' },
+      },
+    ]);
   });
 });
 
