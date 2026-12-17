@@ -120,6 +120,9 @@ export const InterlinkingLinkInlineContent = createReactInlineContentSpec<
  * suites, mails) and the source of the Markdown export: a plain link to the
  * doc, the rendered one being a span. Its text is the one the editor shows,
  * read from the docs already loaded: it is rendered synchronously.
+ * The link is wrapped in a span holding the props of the interlink, so a
+ * paste or a drop in the editor reads it back as an interlink: the link alone
+ * would be read as a plain link. Other apps ignore the span.
  */
 export const InterlinkingLinkExternal = ({
   docId,
@@ -150,7 +153,16 @@ export const InterlinkingLinkExternal = ({
     queryClient.getQueryData<Doc>([KEY_DOC, { id: docId }])?.title ||
     path;
 
-  return <a href={`${window.location.origin}${path}`}>{text}</a>;
+  return (
+    <span
+      data-inline-content-type="interlinkingLinkInline"
+      data-doc-id={docId}
+      data-block-id={blockId || undefined}
+      data-label={label || undefined}
+    >
+      <a href={`${window.location.origin}${path}`}>{text}</a>
+    </span>
+  );
 };
 
 /**
